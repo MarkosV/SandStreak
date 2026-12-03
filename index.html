@@ -821,7 +821,7 @@ function startLevel(i){
  banner('LEVEL '+(i+1),lv.n+(i===SEC_LVL?'\nNEU: PLASMA-RAKETE (Knopf links)':'')+(tiltOK&&S.ctl==='tilt'?'':'\nWischen oder Pfeiltasten zum Lenken'));
  last=performance.now();
 }
-function levelClear(){state='clear';lastBase=pts;lastTime=lvT;lastMult=tempoMult(lv.len,lvT);lastGain=Math.round(pts*lastMult);S.bank+=pts;S.lvl=Math.max(S.lvl,lvI+1);save();setPlayUI(false);SFX.win();show(scrClear)}
+function levelClear(){state='clear';lastBase=pts;lastTime=lvT;lastMult=tempoMult(lv.len,lvT);lastGain=Math.round(pts*lastMult);S.bank+=lastGain;S.lvl=Math.max(S.lvl,lvI+1);save();setPlayUI(false);SFX.win();show(scrClear)}
 function gameOver(){state='over';lastGain=pts;S.bank+=pts;save();setPlayUI(false);show(scrOver)}
 
 /* ---------- update ---------- */
