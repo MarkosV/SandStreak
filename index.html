@@ -623,20 +623,26 @@ const SFX={shot:()=>beep(1300,320,.07,'square',.02),boom:()=>beep(170,28,.4,'saw
  gem:()=>beep(900,1900,.12,'triangle',.07),hit:()=>beep(500,200,.05,'square',.03),hurt:()=>beep(320,70,.5,'sawtooth',.12),win:()=>{beep(520,1040,.3,'triangle',.08);setTimeout(()=>beep(780,1560,.4,'triangle',.08),180)}};
 
 /* ---------- input ---------- */
-let faceDown=false,rawTilt=0,g0=S.g0??0,tiltOK=false,needCal=S.g0==null,touchSteer=0,dragId=null,dragX=0,gasOn=false,fireOn=false;
+let faceDown=false,gx=null,gz=0,kAx=0,kVote=0,tdbg=null,tdbgT=0,rawTilt=0,g0=S.g0??0,tiltOK=false,needCal=S.g0==null,touchSteer=0,dragId=null,dragX=0,gasOn=false,fireOn=false;
 const keys={};
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(g&&g.x!=null){gx=gx==null?g.x:gx+(g.x-gx)*.3;gz=gz==null?g.z:gz+(g.z-gz)*.3}});
 addEventListener('deviceorientation',e=>{
  if(e.gamma==null)return;if(!tiltOK){tiltOK=true;if(cur===scrMenu&&!ov.hidden)show(scrMenu)}
  const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
- // screen facing down (lying in bed, phone held overhead): |beta| passes 90 and gamma flips its sign; hysteresis stops flicker near upright
- const ab=Math.abs(e.beta||0);if(ab>105)faceDown=true;else if(ab<75)faceDown=false;
- rawTilt=a===90?e.beta:(a===-90||a===270)?-e.beta:(a===180?-e.gamma:e.gamma)*(faceDown?-1:1);
+ // gamma flips sign once the phone tips past vertical (lying in bed, phone overhead) and is unreliable near vertical.
+ // Sideways gravity (devicemotion x) is the same in every posture; its sign differs between browsers, so learn it from gamma while the phone is held normally.
+ const ab=Math.abs(e.beta||0);if(ab>100)faceDown=true;else if(ab<80)faceDown=false;
+ if(gx!=null&&ab>15&&ab<65&&Math.abs(e.gamma)>6){kVote=clamp(kVote+Math.sign(gx)*Math.sign(e.gamma),-30,30);if(Math.abs(kVote)>8)kAx=Math.sign(kVote)}
+ const port=a!==90&&a!==-90&&a!==270,flip=a===180?-1:1;
+ rawTilt=!port?(a===90?e.beta:-e.beta):kAx?Math.atan2(kAx*gx,Math.max(Math.abs(gz),4.9))*57.3*flip:e.gamma*flip*(faceDown?-1:1);
+ if(tdbg&&tdbg.isConnected&&(tdbgT=(tdbgT+1)%8)===0)tdbg.textContent=`v26 · β ${e.beta|0}° γ ${e.gamma|0}° · ${kAx?'Schwerkraft':'Winkel'}${faceDown?' · liegend':''} · Lenkwert ${rawTilt-g0|0}`;
  if(needCal){g0=S.g0=rawTilt;needCal=false;save()}
 });
 function calibrate(){if(tiltOK){g0=S.g0=rawTilt;save()}else needCal=true}
 function requestSensors(){
  // iOS only grants motion from inside a tap, so this must run synchronously in the click handler
  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}
+ try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}
 }
 function getSteer(){
  let s=0;if(keys.ArrowLeft||keys.KeyA)s-=1;if(keys.ArrowRight||keys.KeyD)s+=1;if(s)return s;
@@ -756,9 +762,9 @@ function banner(a,b){const el=$('banner');el.querySelector('b').textContent=a;el
 
 /* ---------- screens ---------- */
 const ov=$('ov');let cur=null;
-function show(fn){cur=fn;ov.classList.toggle('shopv',fn===scrShop);ov.innerHTML=fn();ov.hidden=false;const b=ov.querySelector('.btn:not(:disabled)');if(b&&matchMedia('(hover:hover)').matches)b.focus({preventScroll:true})}
+function show(fn){cur=fn;ov.classList.toggle('shopv',fn===scrShop);ov.innerHTML=fn();tdbg=$('tdbg');ov.hidden=false;const b=ov.querySelector('.btn:not(:disabled)');if(b&&matchMedia('(hover:hover)').matches)b.focus({preventScroll:true})}
 const help='<p class="help">Lenken: Handy neigen oder über den Bildschirm wischen (unter STEUERUNG wählbar)<br>Linker Daumen: Boost<br>Rechter Daumen: Feuer (kurze Salven, sonst überhitzt der Laser)<br>Tastatur: ← → lenken, ↑ Boost, Leertaste Feuer</p>';
-const scrMenu=()=>`<h1>SANDSTREAK</h1><p class="sub">${RC().n.toUpperCase()} · LEVEL ${S.lvl+1}</p><p class="help" style="color:${S.ctl==='swipe'||tiltOK?'var(--cool)':'var(--hot)'}">${S.ctl==='swipe'?'Lenken per Wischen':tiltOK?'Neigungssensor aktiv':'Neigungssensor gesperrt oder nicht vorhanden, gelenkt wird per Wischen.<br>In der Claude-Ansicht ist der Sensor immer gesperrt.'}</p>
+const scrMenu=()=>`<h1>SANDSTREAK</h1><p class="sub">${RC().n.toUpperCase()} · LEVEL ${S.lvl+1}</p><p class="help" style="color:${S.ctl==='swipe'||tiltOK?'var(--cool)':'var(--hot)'}">${S.ctl==='swipe'?'Lenken per Wischen':tiltOK?'Neigungssensor aktiv<br><small id="tdbg" style="opacity:.7"></small>':'Neigungssensor gesperrt oder nicht vorhanden, gelenkt wird per Wischen.<br>In der Claude-Ansicht ist der Sensor immer gesperrt.'}</p>
 <div class="col"><button class="btn" data-a="start">START · LEVEL ${S.lvl+1}</button>${S.lvl>0?'<button class="btn alt" data-a="levels">LEVEL WÄHLEN</button>':''}<button class="btn alt" data-a="shop">HANGAR · ${S.bank} P</button>
 <button class="btn alt" data-a="gfx">GRAFIK: ${GFXN[S.gfx]}</button><button class="btn alt" data-a="ctl">STEUERUNG: ${S.ctl==='tilt'?'NEIGEN':'WISCHEN'}</button>${S.ctl==='tilt'?'<button class="btn alt" data-a="cal">NEIGUNG KALIBRIEREN</button>':''}<button class="btn alt" data-a="snd">TON: ${S.snd?'AN':'AUS'}</button></div>${help}`;
 let hv='streak',pvk=null;
