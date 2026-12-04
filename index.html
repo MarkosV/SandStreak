@@ -623,12 +623,14 @@ const SFX={shot:()=>beep(1300,320,.07,'square',.02),boom:()=>beep(170,28,.4,'saw
  gem:()=>beep(900,1900,.12,'triangle',.07),hit:()=>beep(500,200,.05,'square',.03),hurt:()=>beep(320,70,.5,'sawtooth',.12),win:()=>{beep(520,1040,.3,'triangle',.08);setTimeout(()=>beep(780,1560,.4,'triangle',.08),180)}};
 
 /* ---------- input ---------- */
-let rawTilt=0,g0=S.g0??0,tiltOK=false,needCal=S.g0==null,touchSteer=0,dragId=null,dragX=0,gasOn=false,fireOn=false;
+let faceDown=false,rawTilt=0,g0=S.g0??0,tiltOK=false,needCal=S.g0==null,touchSteer=0,dragId=null,dragX=0,gasOn=false,fireOn=false;
 const keys={};
 addEventListener('deviceorientation',e=>{
  if(e.gamma==null)return;if(!tiltOK){tiltOK=true;if(cur===scrMenu&&!ov.hidden)show(scrMenu)}
  const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
- rawTilt=a===90?e.beta:(a===-90||a===270)?-e.beta:a===180?-e.gamma:e.gamma;
+ // screen facing down (lying in bed, phone held overhead): |beta| passes 90 and gamma flips its sign; hysteresis stops flicker near upright
+ const ab=Math.abs(e.beta||0);if(ab>105)faceDown=true;else if(ab<75)faceDown=false;
+ rawTilt=a===90?e.beta:(a===-90||a===270)?-e.beta:(a===180?-e.gamma:e.gamma)*(faceDown?-1:1);
  if(needCal){g0=S.g0=rawTilt;needCal=false;save()}
 });
 function calibrate(){if(tiltOK){g0=S.g0=rawTilt;save()}else needCal=true}
