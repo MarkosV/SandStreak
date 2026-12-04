@@ -64,6 +64,7 @@ h2{margin:0;font-size:20px;color:var(--accent);text-shadow:3px 3px 0 #000}
 .sub{margin:0;font-size:10px;color:var(--cool);letter-spacing:2px}
 .big{font-size:18px;color:var(--accent);margin:0}
 .col{display:flex;flex-direction:column;gap:12px;width:min(300px,100%)}
+.code{width:100%;box-sizing:border-box;font:12px monospace;background:#0b0918;color:#cfe;border:2px solid #3a3560;border-radius:6px;padding:6px;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto;word-break:break-all}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .btn{font:inherit;font-size:12px;padding:15px 18px;background:var(--accent);color:#1a1020;border:0;box-shadow:0 5px 0 var(--accent-d);cursor:pointer}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--accent-d)}
@@ -141,14 +142,18 @@ const RACERS={
 const RIDS=Object.keys(RACERS);
 const S={bank:0,lvl:0,gfx:1,snd:1,ctl:'tilt',cur:'streak',own:['streak'],r:{streak:zeroUp()}};
 Object.defineProperty(S,'up',{get(){return S.r[S.cur]},enumerable:false}); // current racer's upgrades; not saved twice
-try{const v=JSON.parse(localStorage.getItem(SAVE));if(v&&typeof v==='object'){
+function loadSave(v){if(!v||typeof v!=='object'||typeof v.bank!=='number')return false;
  S.bank=Math.max(0,v.bank|0);S.lvl=Math.max(0,v.lvl|0);S.gfx=v.gfx===2?2:1;S.snd=v.snd===0?0:1;S.ctl=v.ctl==='swipe'?'swipe':'tilt';if(typeof v.g0==='number'&&isFinite(v.g0))S.g0=clamp(v.g0,-90,90);
  const src=v.r&&typeof v.r==='object'?v.r:{streak:v.up||{}};
  S.own=['streak',...(Array.isArray(v.own)?v.own:[]).filter(id=>RACERS[id]&&id!=='streak')];
  for(const id of S.own){S.r[id]=zeroUp();for(const k of UPK)S.r[id][k]=clamp(((src[id]||{})[k])|0,0,9)}
- S.cur=S.own.includes(v.cur)?v.cur:'streak';
-}}catch(e){}
+ S.cur=S.own.includes(v.cur)?v.cur:'streak';return true}
+try{loadSave(JSON.parse(localStorage.getItem(SAVE)))}catch(e){}
 const save=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}};
+// ask the browser not to evict the save; a save code moves progress to another address or device
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+const saveCode=()=>'SS1.'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+function readCode(c){try{c=String(c).trim();if(!c.startsWith('SS1.'))return false;const v=JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))));return loadSave(v)&&(save(),true)}catch(e){return false}}
 
 const UPS=[
  {k:'dmg',n:'Laserstärke',d:'Mehr Schaden pro Treffer',max:5,c:60},
@@ -635,7 +640,7 @@ addEventListener('deviceorientation',e=>{
  if(gx!=null&&ab>15&&ab<65&&Math.abs(e.gamma)>6){kVote=clamp(kVote+Math.sign(gx)*Math.sign(e.gamma),-30,30);if(Math.abs(kVote)>8)kAx=Math.sign(kVote)}
  const port=a!==90&&a!==-90&&a!==270,flip=a===180?-1:1;
  rawTilt=!port?(a===90?e.beta:-e.beta):kAx?Math.atan2(kAx*gx,Math.max(Math.abs(gz),4.9))*57.3*flip:e.gamma*flip*(faceDown?-1:1);
- if(tdbg&&tdbg.isConnected&&(tdbgT=(tdbgT+1)%8)===0)tdbg.textContent=`v26 · β ${e.beta|0}° γ ${e.gamma|0}° · ${kAx?'Schwerkraft':'Winkel'}${faceDown?' · liegend':''} · Lenkwert ${rawTilt-g0|0}`;
+ if(tdbg&&tdbg.isConnected&&(tdbgT=(tdbgT+1)%8)===0)tdbg.textContent=`v27 · β ${e.beta|0}° γ ${e.gamma|0}° · ${kAx?'Schwerkraft':'Winkel'}${faceDown?' · liegend':''} · Lenkwert ${rawTilt-g0|0}`;
  if(needCal){g0=S.g0=rawTilt;needCal=false;save()}
 });
 function calibrate(){if(tiltOK){g0=S.g0=rawTilt;save()}else needCal=true}
@@ -766,7 +771,10 @@ function show(fn){cur=fn;ov.classList.toggle('shopv',fn===scrShop);ov.innerHTML=
 const help='<p class="help">Lenken: Handy neigen oder über den Bildschirm wischen (unter STEUERUNG wählbar)<br>Linker Daumen: Boost<br>Rechter Daumen: Feuer (kurze Salven, sonst überhitzt der Laser)<br>Tastatur: ← → lenken, ↑ Boost, Leertaste Feuer</p>';
 const scrMenu=()=>`<h1>SANDSTREAK</h1><p class="sub">${RC().n.toUpperCase()} · LEVEL ${S.lvl+1}</p><p class="help" style="color:${S.ctl==='swipe'||tiltOK?'var(--cool)':'var(--hot)'}">${S.ctl==='swipe'?'Lenken per Wischen':tiltOK?'Neigungssensor aktiv<br><small id="tdbg" style="opacity:.7"></small>':'Neigungssensor gesperrt oder nicht vorhanden, gelenkt wird per Wischen.<br>In der Claude-Ansicht ist der Sensor immer gesperrt.'}</p>
 <div class="col"><button class="btn" data-a="start">START · LEVEL ${S.lvl+1}</button>${S.lvl>0?'<button class="btn alt" data-a="levels">LEVEL WÄHLEN</button>':''}<button class="btn alt" data-a="shop">HANGAR · ${S.bank} P</button>
-<button class="btn alt" data-a="gfx">GRAFIK: ${GFXN[S.gfx]}</button><button class="btn alt" data-a="ctl">STEUERUNG: ${S.ctl==='tilt'?'NEIGEN':'WISCHEN'}</button>${S.ctl==='tilt'?'<button class="btn alt" data-a="cal">NEIGUNG KALIBRIEREN</button>':''}<button class="btn alt" data-a="snd">TON: ${S.snd?'AN':'AUS'}</button></div>${help}`;
+<button class="btn alt" data-a="gfx">GRAFIK: ${GFXN[S.gfx]}</button><button class="btn alt" data-a="ctl">STEUERUNG: ${S.ctl==='tilt'?'NEIGEN':'WISCHEN'}</button>${S.ctl==='tilt'?'<button class="btn alt" data-a="cal">NEIGUNG KALIBRIEREN</button>':''}<button class="btn alt" data-a="snd">TON: ${S.snd?'AN':'AUS'}</button><button class="btn alt" data-a="sv">SPIELSTAND</button></div>${help}`;
+const scrSave=()=>`<h2>SPIELSTAND</h2><p class="help">Wird automatisch auf diesem Gerät gespeichert. Für ein anderes Gerät oder eine andere Adresse: Code kopieren und dort einfügen.</p>
+<div class="col"><textarea class="code" readonly rows="3" aria-label="Dein Spielstand-Code">${saveCode()}</textarea><button class="btn" data-a="svcopy">CODE KOPIEREN</button>
+<textarea class="code" id="svin" rows="3" placeholder="Code hier einfügen" aria-label="Spielstand-Code einfügen"></textarea><button class="btn alt" data-a="svload">CODE LADEN</button><p class="help" id="svmsg" role="status"></p><button class="btn alt" data-a="menu">ZURÜCK</button></div>`;
 let hv='streak',pvk=null;
 const pip=(n,m=5)=>`<span class="pips">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(m-n)}</span>`;
 const stat=(lbl,v)=>`<span class="stat">${lbl}${pip(clamp(Math.round(v),1,5))}</span>`;
@@ -811,6 +819,9 @@ ov.addEventListener('click',e=>{
  else if(a==='gfx'){S.gfx=S.gfx===1?2:1;save();setGfx();show(cur)}
  else if(a==='ctl'){S.ctl=S.ctl==='tilt'?'swipe':'tilt';save();if(S.ctl==='tilt')requestSensors();show(cur)}
  else if(a==='snd'){S.snd^=1;save();if(S.snd)initAudio();show(cur)}
+ else if(a==='sv')show(scrSave);
+ else if(a==='svcopy'){const t=ov.querySelector('.code'),m=$('svmsg');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>m.textContent='Kopiert.',()=>{try{document.execCommand('copy');m.textContent='Kopiert.'}catch(e){m.textContent='Bitte Code markieren und kopieren.'}})}
+ else if(a==='svload'){const ok=readCode($('svin').value);if(ok){buildShip();show(scrSave);$('svmsg').textContent='Spielstand geladen: '+S.bank+' P, Level '+(S.lvl+1)+'.'}else $('svmsg').textContent='Code ungültig.'}
  else if(a==='resume'){resume()}
  else if(a==='cal'){requestSensors();calibrate();if(state==='pause')resume();else{show(cur);const c=ov.querySelector('[data-a=cal]');if(c)c.textContent=tiltOK?'NEIGUNG GESPEICHERT':'KALIBRIERT BEIM START'}}
 });

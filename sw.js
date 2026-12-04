@@ -1,5 +1,5 @@
 // offline cache: everything the game needs is in these few files
-const C="sandstreak-v26",F=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
+const C="sandstreak-v27",F=["./","index.html","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))));self.clients.claim()});
 // the game page comes from the network when online (updates show up right away), the cache is the offline fallback
